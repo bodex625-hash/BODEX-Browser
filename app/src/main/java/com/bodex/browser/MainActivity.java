@@ -163,9 +163,8 @@ public class MainActivity extends Activity {
         view.getSettings().setSupportMultipleWindows(false);
         view.getSettings().setUseWideViewPort(true);
         view.getSettings().setLoadWithOverviewMode(false);
-        if ("desktop".equals(getSetting("ua", "android"))) {
-            view.getSettings().setUserAgentString("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36");
-        }
+        String selectedUa = getSelectedUserAgent();
+        if (selectedUa != null && !selectedUa.isEmpty()) view.getSettings().setUserAgentString(selectedUa);
         view.setWebChromeClient(new WebChromeClient() {
             @Override public void onReceivedTitle(WebView v, String title) {
                 if (tab == currentTab()) { tab.title = title == null || title.isEmpty() ? "Tab" : title; refreshTabs(); }
@@ -279,27 +278,70 @@ public class MainActivity extends Activity {
         view.evaluateJavascript(js, null);
     }
 
+    private static final String[] UA_LABELS = {
+        "Default device", "Samsung Galaxy · Android Chrome", "Google Pixel · Android Chrome",
+        "Android Chrome · Generic", "iPhone · Safari (compatibility test)",
+        "Windows · Chrome (compatibility test)", "macOS · Safari (compatibility test)", "Custom User-Agent"
+    };
+    private static final String[] UA_VALUES = {
+        "",
+        "Mozilla/5.0 (Linux; Android 14; SM-S918B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36",
+        "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36",
+        "Mozilla/5.0 (Linux; Android 13; Android Device) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36",
+        "Mozilla/5.0 (iPhone; CPU iPhone OS 17_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.6 Mobile/15E148 Safari/604.1",
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_6) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.6 Safari/605.1.15",
+        ""
+    };
+    private int getUaIndex() {
+        int old = "desktop".equals(getSetting("ua", "android")) ? 5 : 0;
+        try { return Math.max(0, Math.min(7, Integer.parseInt(getSetting("ua_preset", String.valueOf(old))))); }
+        catch (Exception e) { return old; }
+    }
+    private String getSelectedUserAgent() {
+        int index = getUaIndex();
+        if (index == 7) return getSetting("ua_custom", "");
+        return UA_VALUES[index];
+    }
     private void showTestSettings() {
-        String[] ua = {"Android WebView (default)", "Desktop Chrome (layout test)"};
         String[] widths = {"Device width", "360 px", "390 px", "412 px", "768 px", "1024 px"};
         String[] widthValues = {"device", "360", "390", "412", "768", "1024"};
         String[] langs = {"English (US)", "English (UK)", "Arabic", "French"};
         String[] langValues = {"en-US", "en-GB", "ar", "fr-FR"};
-        final int[] uaChoice = {"desktop".equals(getSetting("ua","android")) ? 1 : 0};
+        final int[] uaChoice = {getUaIndex()};
         final int[] widthChoice = {0};
         final int[] langChoice = {0};
         for(int i=0;i<widthValues.length;i++) if(widthValues[i].equals(getSetting("width","device"))) widthChoice[0]=i;
         for(int i=0;i<langValues.length;i++) if(langValues[i].equals(getSetting("language","en-US"))) langChoice[0]=i;
         LinearLayout panel = new LinearLayout(this); panel.setPadding(dp(16),dp(8),dp(16),0); panel.setOrientation(LinearLayout.VERTICAL);
-        Button uaB=button(ua[uaChoice[0]]), widthB=button(widths[widthChoice[0]]), langB=button(langs[langChoice[0]]);
-        panel.addView(uaB); panel.addView(widthB); panel.addView(langB);
-        uaB.setOnClickListener(v -> new android.app.AlertDialog.Builder(this).setTitle("User-Agent").setSingleChoiceItems(ua,uaChoice[0],(d,w)->{uaChoice[0]=w;uaB.setText(ua[w]);d.dismiss();}).show());
-        widthB.setOnClickListener(v -> new android.app.AlertDialog.Builder(this).setTitle("Viewport").setSingleChoiceItems(widths,widthChoice[0],(d,w)->{widthChoice[0]=w;widthB.setText(widths[w]);d.dismiss();}).show());
+        Button uaB=button(UA_LABELS[uaChoice[0]]), widthB=button(widths[widthChoice[0]]), langB=button(langs[langChoice[0]]);
+        EditText customUa = new EditText(this);
+        customUa.setSingleLine(false); customUa.setMinLines(2); customUa.setTextSize(12);
+        customUa.setTextColor(Color.WHITE); customUa.setHintTextColor(Color.LTGRAY);
+        customUa.setHint("Paste custom User-Agent (optional)");
+        customUa.setText(getSetting("ua_custom", ""));
+        panel.addView(uaB); panel.addView(widthB); panel.addView(langB); panel.addView(customUa);
+        TextView note = text("User-Agent يغيّر تعريف المتصفح المرسل للموقع لاختبار التوافق فقط؛ لا يغيّر نظام الهاتف أو عتاده أو بصمته كاملة.", 11, Color.LTGRAY);
+        note.setPadding(0,dp(8),0,dp(4)); panel.addView(note);
+        uaB.setOnClickListener(v -> new android.app.AlertDialog.Builder(this).setTitle("Choose User-Agent").setSingleChoiceItems(UA_LABELS,uaChoice[0],(d,w)->{uaChoice[0]=w;uaB.setText(UA_LABELS[w]);d.dismiss();}).show());
+        widthB.setOnClickListener(v -> new android.app.AlertDialog.Builder(this).setTitle("Viewport width").setSingleChoiceItems(widths,widthChoice[0],(d,w)->{widthChoice[0]=w;widthB.setText(widths[w]);d.dismiss();}).show());
         langB.setOnClickListener(v -> new android.app.AlertDialog.Builder(this).setTitle("Language").setSingleChoiceItems(langs,langChoice[0],(d,w)->{langChoice[0]=w;langB.setText(langs[w]);d.dismiss();}).show());
         new android.app.AlertDialog.Builder(this).setTitle("Settings · " + profile).setView(panel).setNegativeButton("Cancel",null)
             .setPositiveButton("Save & reload",(d,w)->{
-                prefs.edit().putString(key("ua"),uaChoice[0]==1?"desktop":"android").putString(key("width"),widthValues[widthChoice[0]]).putString(key("language"),langValues[langChoice[0]]).apply();
-                for(BrowserTab tab:tabs) { String u=tab.view.getUrl(); tab.view.reload(); }
+                String custom = customUa.getText().toString().trim();
+                if (uaChoice[0] == 7 && custom.isEmpty()) {
+                    Toast.makeText(this, "أدخل User-Agent مخصص أو اختر جهازاً جاهزاً.", Toast.LENGTH_LONG).show();
+                    return;
+                }
+                prefs.edit().putString(key("ua_preset"),String.valueOf(uaChoice[0]))
+                    .putString(key("ua_custom"),custom)
+                    .putString(key("width"),widthValues[widthChoice[0]])
+                    .putString(key("language"),langValues[langChoice[0]]).apply();
+                for(BrowserTab tab:tabs) {
+                    String currentUrl = tab.view.getUrl();
+                    tab.view.getSettings().setUserAgentString(getSelectedUserAgent());
+                    if (currentUrl != null) tab.view.loadUrl(currentUrl);
+                }
             }).show();
     }
 
@@ -350,7 +392,7 @@ public class MainActivity extends Activity {
         try {
             boolean deleted=ProfileStore.getInstance().deleteProfile(deleting);
             Set<String> names=getSavedProfiles(); names.remove(deleting);
-            prefs.edit().putStringSet("profile_names",names).remove(deleting+"_ua").remove(deleting+"_width").remove(deleting+"_language").apply();
+            prefs.edit().putStringSet("profile_names",names).remove(deleting+"_ua").remove(deleting+"_ua_preset").remove(deleting+"_ua_custom").remove(deleting+"_width").remove(deleting+"_language").apply();
             Toast.makeText(this,deleted?"Profile data deleted":"Profile not found",Toast.LENGTH_LONG).show();
         } catch(Exception e) { Toast.makeText(this,"Delete failed: "+e.getMessage(),Toast.LENGTH_LONG).show(); }
     }
