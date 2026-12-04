@@ -4,7 +4,6 @@ import android.app.Activity;
 import android.os.Bundle;
 import android.graphics.Color;
 import android.view.Gravity;
-import android.view.View;
 import android.view.inputmethod.EditorInfo;
 import android.webkit.WebChromeClient;
 import android.webkit.WebView;
@@ -15,6 +14,14 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 import android.content.SharedPreferences;
+import android.text.InputType;
+import androidx.webkit.WebViewCompat;
+import androidx.webkit.WebViewFeature;
+import androidx.webkit.ProfileStore;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 
 public class MainActivity extends Activity {
     private WebView web;
@@ -22,19 +29,26 @@ public class MainActivity extends Activity {
     private TextView profileLabel;
     private String profile = "Default";
     private SharedPreferences prefs;
+    private LinearLayout root;
     private int gold = Color.rgb(212,175,55);
     private int black = Color.rgb(10,10,10);
+    private boolean multiProfileSupported;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         prefs = getSharedPreferences("bodex_profiles", MODE_PRIVATE);
         profile = prefs.getString("active_profile", "Default");
+        multiProfileSupported = WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE);
         buildUi();
+        createWebView();
         load("https://www.google.com");
+        if (!multiProfileSupported) {
+            Toast.makeText(this, "العزل المستقل غير مدعوم في إصدار WebView الحالي. حدّث Android System WebView أو Chrome.", Toast.LENGTH_LONG).show();
+        }
     }
 
     private void buildUi() {
-        LinearLayout root = new LinearLayout(this);
+        root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(black);
 
@@ -84,8 +98,15 @@ public class MainActivity extends Activity {
         forward.setOnClickListener(v -> { if (web != null && web.canGoForward()) web.goForward(); });
         home.setOnClickListener(v -> load("https://www.google.com"));
         profiles.setOnClickListener(v -> chooseProfile());
+        setContentView(root);
+    }
 
+    private void createWebView() {
         web = new WebView(this);
+        if (!"Default".equals(profile) && multiProfileSupported) {
+            // Must be set before accessing WebSettings, loading a URL, or attaching this WebView.
+            WebViewCompat.setProfile(web, profile);
+        }
         web.setBackgroundColor(Color.WHITE);
         web.getSettings().setJavaScriptEnabled(true);
         web.getSettings().setDomStorageEnabled(true);
@@ -93,11 +114,22 @@ public class MainActivity extends Activity {
         web.setWebChromeClient(new WebChromeClient());
         web.setWebViewClient(new WebViewClient() {
             @Override public void onPageFinished(WebView view, String url) {
-                address.setText(url);
+                if (address != null) address.setText(url);
             }
         });
         root.addView(web, new LinearLayout.LayoutParams(-1, 0, 1));
-        setContentView(root);
+    }
+
+    private void destroyWebView() {
+        if (web != null) {
+            root.removeView(web);
+            web.stopLoading();
+            web.loadUrl("about:blank");
+            web.clearHistory();
+            web.removeAllViews();
+            web.destroy();
+            web = null;
+        }
     }
 
     private Button button(String text) {
@@ -127,16 +159,91 @@ public class MainActivity extends Activity {
         if (web != null) web.loadUrl(url);
     }
 
+    private Set<String> getSavedProfiles() {
+        return new HashSet<>(prefs.getStringSet("profile_names", new HashSet<String>()));
+    }
+
+    private List<String> getProfileChoices() {
+        List<String> names = new ArrayList<>();
+        names.add("Default");
+        names.addAll(getSavedProfiles());
+        return names;
+    }
+
     private void chooseProfile() {
-        final String[] choices = {"Default", "Profile 2", "Profile 3", "Profile 4"};
+        List<String> choices = getProfileChoices();
+        String[] labels = choices.toArray(new String[0]);
         new android.app.AlertDialog.Builder(this)
-            .setTitle("Choose browser profile")
-            .setItems(choices, (dialog, which) -> {
-                profile = choices[which];
-                prefs.edit().putString("active_profile", profile).apply();
-                profileLabel.setText("Profile: " + profile);
-                Toast.makeText(this, "Selected " + profile, Toast.LENGTH_SHORT).show();
+            .setTitle(multiProfileSupported ? "Browser profiles" : "Profiles (isolation unavailable)")
+            .setItems(labels, (dialog, which) -> switchProfile(choices.get(which)))
+            .setPositiveButton("New profile", (dialog, which) -> createProfile())
+            .setNeutralButton("Delete active", (dialog, which) -> deleteActiveProfile())
+            .show();
+    }
+
+    private void createProfile() {
+        if (!multiProfileSupported) {
+            Toast.makeText(this, "حدّث Android System WebView أو Chrome لتفعيل العزل الحقيقي.", Toast.LENGTH_LONG).show();
+            return;
+        }
+        EditText nameInput = new EditText(this);
+        nameInput.setHint("Profile name");
+        nameInput.setInputType(InputType.TYPE_CLASS_TEXT);
+        new android.app.AlertDialog.Builder(this)
+            .setTitle("Create browser profile")
+            .setView(nameInput)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Create", (dialog, which) -> {
+                String label = nameInput.getText().toString().trim();
+                if (label.isEmpty() || "Default".equalsIgnoreCase(label)) {
+                    Toast.makeText(this, "Enter a valid profile name.", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                String id = "p_" + label.toLowerCase().replaceAll("[^a-z0-9_]", "_");
+                if (getSavedProfiles().contains(id)) {
+                    Toast.makeText(this, "That profile already exists.", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                Set<String> names = getSavedProfiles();
+                names.add(id);
+                prefs.edit().putStringSet("profile_names", names).apply();
+                switchProfile(id);
             }).show();
+    }
+
+    private void switchProfile(String next) {
+        if (next.equals(profile)) return;
+        if (!"Default".equals(next) && !multiProfileSupported) {
+            Toast.makeText(this, "Multi-profile is not supported by this WebView.", Toast.LENGTH_LONG).show();
+            return;
+        }
+        destroyWebView();
+        profile = next;
+        prefs.edit().putString("active_profile", profile).apply();
+        profileLabel.setText("Profile: " + profile);
+        createWebView();
+        load("https://www.google.com");
+        Toast.makeText(this, "Switched to " + profile, Toast.LENGTH_SHORT).show();
+    }
+
+    private void deleteActiveProfile() {
+        if ("Default".equals(profile)) {
+            Toast.makeText(this, "Default profile cannot be deleted.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (!multiProfileSupported) return;
+        final String deleting = profile;
+        switchProfile("Default");
+        try {
+            ProfileStore store = ProfileStore.getInstance();
+            boolean deleted = store.deleteProfile(deleting);
+            Set<String> names = getSavedProfiles();
+            names.remove(deleting);
+            prefs.edit().putStringSet("profile_names", names).apply();
+            Toast.makeText(this, deleted ? "Profile data deletion requested." : "Profile not found.", Toast.LENGTH_LONG).show();
+        } catch (Exception e) {
+            Toast.makeText(this, "Could not delete profile data: " + e.getMessage(), Toast.LENGTH_LONG).show();
+        }
     }
 
     @Override public void onBackPressed() {
@@ -145,7 +252,7 @@ public class MainActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
-        if (web != null) { web.stopLoading(); web.destroy(); }
+        destroyWebView();
         super.onDestroy();
     }
 }
