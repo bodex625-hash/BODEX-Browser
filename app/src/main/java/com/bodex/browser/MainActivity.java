@@ -73,82 +73,71 @@ public class MainActivity extends Activity {
         return b;
     }
 
+    private TextView toolbarIcon(String symbol) {
+        TextView v = text(symbol, 22, Color.WHITE);
+        v.setBackgroundResource(android.R.drawable.list_selector_background);
+        return v;
+    }
+
     private void buildUi() {
         root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(black);
 
-        LinearLayout brandRow = new LinearLayout(this);
-        brandRow.setGravity(Gravity.CENTER_VERTICAL);
-        brandRow.setPadding(dp(10), dp(3), dp(8), dp(3));
-        TextView brand = text("B", 21, gold);
-        brand.setTypeface(null, Typeface.BOLD);
-        brandRow.addView(brand, new LinearLayout.LayoutParams(dp(38), dp(42)));
-        profileLabel = text(profile, 12, Color.LTGRAY);
-        profileLabel.setGravity(Gravity.CENTER_VERTICAL);
-        brandRow.addView(profileLabel, new LinearLayout.LayoutParams(0, dp(42), 1));
-        Button profileBtn = button("Profile");
-        brandRow.addView(profileBtn);
-        profileBtn.setOnClickListener(v -> chooseProfile());
-        root.addView(brandRow);
+        // Compact Chrome-style mobile toolbar: omnibox, tabs, and menu.
+        LinearLayout toolbar = new LinearLayout(this);
+        toolbar.setGravity(Gravity.CENTER_VERTICAL);
+        toolbar.setPadding(dp(8), dp(5), dp(6), dp(5));
+        toolbar.setBackgroundColor(Color.rgb(32,33,36));
 
-        HorizontalScrollView tabScroll = new HorizontalScrollView(this);
-        tabScroll.setHorizontalScrollBarEnabled(false);
-        tabStrip = new LinearLayout(this);
-        tabStrip.setOrientation(LinearLayout.HORIZONTAL);
-        tabStrip.setPadding(dp(5), dp(2), dp(5), dp(5));
-        tabScroll.addView(tabStrip);
-        root.addView(tabScroll, new LinearLayout.LayoutParams(-1, dp(43)));
-
-        LinearLayout addressRow = new LinearLayout(this);
-        addressRow.setGravity(Gravity.CENTER_VERTICAL);
-        addressRow.setPadding(dp(8), dp(3), dp(8), dp(5));
+        LinearLayout omnibox = new LinearLayout(this);
+        omnibox.setGravity(Gravity.CENTER_VERTICAL);
+        omnibox.setOrientation(LinearLayout.HORIZONTAL);
+        omnibox.setPadding(dp(10), 0, dp(8), 0);
+        omnibox.setBackground(createOmniboxBackground());
+        TextView searchIcon = text("⌕", 21, Color.LTGRAY);
+        omnibox.addView(searchIcon, new LinearLayout.LayoutParams(dp(27), dp(40)));
         address = new EditText(this);
         address.setSingleLine(true);
         address.setTextSize(14);
         address.setTextColor(Color.WHITE);
         address.setHintTextColor(Color.LTGRAY);
         address.setHint("Search or enter address");
-        address.setPadding(dp(14), 0, dp(10), 0);
-        address.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(55,55,55)));
+        address.setPadding(dp(4), 0, dp(4), 0);
+        address.setBackgroundColor(Color.TRANSPARENT);
         address.setImeOptions(EditorInfo.IME_ACTION_GO);
+        address.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
         address.setSelectAllOnFocus(true);
-        addressRow.addView(address, new LinearLayout.LayoutParams(0, dp(46), 1));
-        Button go = button("Go");
-        addressRow.addView(go);
-        go.setOnClickListener(v -> navigate());
+        omnibox.addView(address, new LinearLayout.LayoutParams(0, dp(42), 1));
+        LinearLayout.LayoutParams omniLp = new LinearLayout.LayoutParams(0, dp(44), 1);
+        omniLp.rightMargin = dp(7);
+        toolbar.addView(omnibox, omniLp);
+
+        TextView tabsButton = toolbarIcon("▢");
+        tabsButton.setTextSize(20);
+        toolbar.addView(tabsButton, new LinearLayout.LayoutParams(dp(40), dp(44)));
+        tabsButton.setOnClickListener(v -> showTabSwitcher());
+
+        TextView menuButton = toolbarIcon("⋮");
+        toolbar.addView(menuButton, new LinearLayout.LayoutParams(dp(34), dp(44)));
+        menuButton.setOnClickListener(v -> showBrowserMenu());
+
         address.setOnEditorActionListener((v, action, event) -> {
             if (action == EditorInfo.IME_ACTION_GO) { navigate(); return true; }
             return false;
         });
-        root.addView(addressRow);
+        root.addView(toolbar, new LinearLayout.LayoutParams(-1, dp(56)));
 
         webContainer = new FrameLayout(this);
         root.addView(webContainer, new LinearLayout.LayoutParams(-1, 0, 1));
-
-        LinearLayout bottom = new LinearLayout(this);
-        bottom.setGravity(Gravity.CENTER);
-        bottom.setPadding(dp(4), dp(3), dp(4), dp(5));
-        Button back = button("‹");
-        Button forward = button("›");
-        Button home = button("⌂");
-        Button newTab = button("+");
-        Button tabCount = button("1");
-        Button menu = button("⋮");
-        bottom.addView(back, new LinearLayout.LayoutParams(0, dp(48), 1));
-        bottom.addView(forward, new LinearLayout.LayoutParams(0, dp(48), 1));
-        bottom.addView(home, new LinearLayout.LayoutParams(0, dp(48), 1));
-        bottom.addView(newTab, new LinearLayout.LayoutParams(0, dp(48), 1));
-        bottom.addView(tabCount, new LinearLayout.LayoutParams(0, dp(48), 1));
-        bottom.addView(menu, new LinearLayout.LayoutParams(0, dp(48), 1));
-        root.addView(bottom);
-        back.setOnClickListener(v -> { if (web != null && web.canGoBack()) web.goBack(); });
-        forward.setOnClickListener(v -> { if (web != null && web.canGoForward()) web.goForward(); });
-        home.setOnClickListener(v -> load("https://bodex-check-dns.bodex625.workers.dev/"));
-        newTab.setOnClickListener(v -> addTab("https://bodex-check-dns.bodex625.workers.dev/"));
-        tabCount.setOnClickListener(v -> showTabSwitcher());
-        menu.setOnClickListener(v -> showBrowserMenu());
         setContentView(root);
+    }
+
+    private android.graphics.drawable.Drawable createOmniboxBackground() {
+        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+        bg.setColor(Color.rgb(60,64,67));
+        bg.setCornerRadius(dp(24));
+        return bg;
     }
 
     private String key(String name) { return profile + "_" + name; }
@@ -259,13 +248,15 @@ public class MainActivity extends Activity {
     }
 
     private void showBrowserMenu() {
-        String[] items = {"New tab", "Reload", "Bookmarks / Home", "Profiles", "Test settings"};
+        String[] items = {"New tab", "Back", "Forward", "Reload", "Home", "Profiles", "Test settings"};
         new android.app.AlertDialog.Builder(this).setItems(items, (d, which) -> {
             if (which == 0) addTab("https://bodex-check-dns.bodex625.workers.dev/");
-            else if (which == 1 && web != null) web.reload();
-            else if (which == 2) load("https://bodex-check-dns.bodex625.workers.dev/");
-            else if (which == 3) chooseProfile();
-            else showTestSettings();
+            else if (which == 1 && web != null && web.canGoBack()) web.goBack();
+            else if (which == 2 && web != null && web.canGoForward()) web.goForward();
+            else if (which == 3 && web != null) web.reload();
+            else if (which == 4) load("https://bodex-check-dns.bodex625.workers.dev/");
+            else if (which == 5) chooseProfile();
+            else if (which == 6) showTestSettings();
         }).show();
     }
 
@@ -384,7 +375,7 @@ public class MainActivity extends Activity {
         for(BrowserTab tab:tabs) { webContainer.removeView(tab.view); tab.view.destroy(); }
         tabs.clear(); web=null; profile=next;
         prefs.edit().putString("active_profile",profile).apply();
-        profileLabel.setText(profile);
+        if (profileLabel != null) profileLabel.setText(profile);
         addTab("https://bodex-check-dns.bodex625.workers.dev/");
     }
     private void deleteActiveProfile() {
