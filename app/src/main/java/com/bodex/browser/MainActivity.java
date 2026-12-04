@@ -339,7 +339,8 @@ public class MainActivity extends Activity {
                     .putString(key("language"),langValues[langChoice[0]]).apply();
                 for(BrowserTab tab:tabs) {
                     String currentUrl = tab.view.getUrl();
-                    tab.view.getSettings().setUserAgentString(getSelectedUserAgent());
+                    String chosenUa = getSelectedUserAgent();
+                    tab.view.getSettings().setUserAgentString(chosenUa.isEmpty() ? null : chosenUa);
                     if (currentUrl != null) tab.view.loadUrl(currentUrl);
                 }
             }).show();
