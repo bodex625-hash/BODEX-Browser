@@ -116,8 +116,6 @@ public class MainActivity extends Activity {
         String uaMode = getSetting("ua", "android");
         if ("desktop".equals(uaMode)) {
             web.getSettings().setUserAgentString("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36");
-        } else {
-            web.getSettings().setUserAgentString(WebSettingsHolder.DEFAULT_UA);
         }
         web.setWebChromeClient(new WebChromeClient());
         web.setWebViewClient(new WebViewClient() {
@@ -140,9 +138,6 @@ public class MainActivity extends Activity {
         view.evaluateJavascript(js, null);
     }
 
-    private static class WebSettingsHolder {
-        static final String DEFAULT_UA = android.webkit.WebSettings.getDefaultUserAgent(null);
-    }
 
     private void showTestSettings() {
         String[] ua = {"Android WebView (default)", "Desktop Chrome (layout test)"};
