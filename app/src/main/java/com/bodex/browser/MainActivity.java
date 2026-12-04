@@ -30,7 +30,7 @@ public class MainActivity extends Activity {
     private static class BrowserTab {
         WebView view;
         String title = "New tab";
-        String url = "https://www.google.com";
+        String url = "https://bodex-check-dns.bodex625.workers.dev/";
     }
 
     private final ArrayList<BrowserTab> tabs = new ArrayList<>();
@@ -52,7 +52,7 @@ public class MainActivity extends Activity {
         profile = prefs.getString("active_profile", "Default");
         multiProfileSupported = WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE);
         buildUi();
-        addTab("https://www.google.com");
+        addTab("https://bodex-check-dns.bodex625.workers.dev/");
         if (!multiProfileSupported) Toast.makeText(this, "العزل بين الملفات قد لا يكون مدعوماً في إصدار WebView الحالي.", Toast.LENGTH_LONG).show();
     }
 
@@ -144,8 +144,8 @@ public class MainActivity extends Activity {
         root.addView(bottom);
         back.setOnClickListener(v -> { if (web != null && web.canGoBack()) web.goBack(); });
         forward.setOnClickListener(v -> { if (web != null && web.canGoForward()) web.goForward(); });
-        home.setOnClickListener(v -> load("https://www.google.com"));
-        newTab.setOnClickListener(v -> addTab("https://www.google.com"));
+        home.setOnClickListener(v -> load("https://bodex-check-dns.bodex625.workers.dev/"));
+        newTab.setOnClickListener(v -> addTab("https://bodex-check-dns.bodex625.workers.dev/"));
         tabCount.setOnClickListener(v -> showTabSwitcher());
         menu.setOnClickListener(v -> showBrowserMenu());
         setContentView(root);
@@ -217,7 +217,7 @@ public class MainActivity extends Activity {
         BrowserTab removed = tabs.remove(index);
         webContainer.removeView(removed.view);
         removed.view.stopLoading(); removed.view.loadUrl("about:blank"); removed.view.destroy();
-        if (tabs.isEmpty()) { addTab("https://www.google.com"); return; }
+        if (tabs.isEmpty()) { addTab("https://bodex-check-dns.bodex625.workers.dev/"); return; }
         if (activeTab >= tabs.size()) activeTab = tabs.size()-1;
         else if (index < activeTab) activeTab--;
         switchTab(activeTab);
@@ -255,16 +255,16 @@ public class MainActivity extends Activity {
         for (int i=0;i<tabs.size();i++) names[i] = (i == activeTab ? "✓ " : "") + shortTitle(tabs.get(i).title);
         new android.app.AlertDialog.Builder(this).setTitle("Tabs (" + tabs.size() + ")")
             .setItems(names, (d, which) -> switchTab(which))
-            .setPositiveButton("New tab", (d,w) -> addTab("https://www.google.com"))
+            .setPositiveButton("New tab", (d,w) -> addTab("https://bodex-check-dns.bodex625.workers.dev/"))
             .setNegativeButton("Close current", (d,w) -> closeTab(activeTab)).show();
     }
 
     private void showBrowserMenu() {
         String[] items = {"New tab", "Reload", "Bookmarks / Home", "Profiles", "Test settings"};
         new android.app.AlertDialog.Builder(this).setItems(items, (d, which) -> {
-            if (which == 0) addTab("https://www.google.com");
+            if (which == 0) addTab("https://bodex-check-dns.bodex625.workers.dev/");
             else if (which == 1 && web != null) web.reload();
-            else if (which == 2) load("https://www.google.com");
+            else if (which == 2) load("https://bodex-check-dns.bodex625.workers.dev/");
             else if (which == 3) chooseProfile();
             else showTestSettings();
         }).show();
@@ -342,7 +342,7 @@ public class MainActivity extends Activity {
         tabs.clear(); web=null; profile=next;
         prefs.edit().putString("active_profile",profile).apply();
         profileLabel.setText(profile);
-        addTab("https://www.google.com");
+        addTab("https://bodex-check-dns.bodex625.workers.dev/");
     }
     private void deleteActiveProfile() {
         if("Default".equals(profile)) { Toast.makeText(this,"Default cannot be deleted",Toast.LENGTH_SHORT).show(); return; }
